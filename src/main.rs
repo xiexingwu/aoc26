@@ -54,27 +54,16 @@ fn d2(input: &String) -> u32 {
         if t == p {
             dist += 6;
         } else {
-            dist += ((t as isize) - (p as isize)).rem_euclid(RULER.len() as isize);
+            dist += (t + 5 - p) % 6 + 1;
         }
     }
     return dist as u32;
 }
 
 fn d2_p2(input: &String) -> u32 {
-    let mut modified = Vec::from(input.clone());
-    modified.sort_by(|a, b| {
-        if *a == b'r' {
-            std::cmp::Ordering::Less
-        } else {
-            RULER
-                .find(*b as char)
-                .unwrap()
-                .cmp(&RULER.find(*a as char).unwrap())
-        }
-    });
-    println!("{}", String::from_utf8(modified.clone()).unwrap());
-    let dist = d2(&String::from_utf8(modified).unwrap());
-    return dist;
+    let mut modified = input.clone().into_bytes();
+    modified.sort_by_key(|&k| (6 - RULER.find(k as char).unwrap()) % 6);
+    return d2(&String::from_utf8(modified).unwrap());
 }
 
 #[cfg(test)]
