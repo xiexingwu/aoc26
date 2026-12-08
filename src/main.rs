@@ -15,7 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     {
         let contents = std::fs::read_to_string("d3_input1.md")?;
-        println!("d3: {:?}", d3(contents));
+        println!("d3: {:?}", d3(contents.as_str()));
     }
     Ok(())
 }
@@ -68,57 +68,49 @@ fn d2_p2(input: &String) -> u32 {
     d2(&String::from_utf8(modified).unwrap())
 }
 
+/// Column indices of trees (`#`) in a row, in ascending order
+fn tree_cols(row: &[u8]) -> impl Iterator<Item = usize> + '_ {
+    row.iter()
+        .enumerate()
+        .filter(|&(_, &b)| b == b'#')
+        .map(|(col, _)| col)
+}
+
 // Returns answers for (part1, part2)
-fn d3(input: String) -> (u32, u32) {
+fn d3(input: &str) -> (u32, u32) {
     let mut squares = 0;
     let mut rotated = 0;
-    let rows = input.lines().map(|s| s.as_bytes()).collect::<Vec<_>>();
+    let rows = input.lines().map(str::as_bytes).collect::<Vec<_>>();
 
-    for (row1, row1_locs) in rows[..rows.len() - 1].iter().enumerate() {
-        let tree_cols: Vec<usize> = row1_locs
-            .iter()
-            .enumerate()
-            .filter(|&(_, &b)| b == b'#')
-            .map(|(col, _)| col)
-            .collect();
-        for &col1 in tree_cols.iter() {
+    for (row1, row1_locs) in rows[..rows.len().saturating_sub(1)].iter().enumerate() {
+        let row1_cols = tree_cols(row1_locs).collect::<Vec<_>>();
+        for (i, &col1) in row1_cols.iter().enumerate() {
             // For un-rotated squares, we search the same row
-            for &col2 in tree_cols.iter().filter(|&&c| c > col1) {
+            for &col2 in row1_cols[i + 1..].iter() {
                 let dist = col2 - col1;
                 let row2 = row1 + dist;
-                match rows.get(row2) {
-                    Some(&row2_locs) => {
-                        if row2_locs[col1] == b'#' && row2_locs[col2] == b'#' {
-                            squares += 1;
-                        }
-                    }
-                    None => break,
+                let Some(&row2_locs) = rows.get(row2) else {
+                    break;
+                };
+                if row2_locs[col1] == b'#' && row2_locs[col2] == b'#' {
+                    squares += 1;
                 }
             }
 
             // For rotated-squares, we assume we're left-most tree. We then search top-right
-            // quadrant for all trees as candidate top-most trees, compute the knight move to get
-            // there , then try to find right-most and bottom-most trees
+            // quadrant for all trees as candidate top-most trees, compute the row/col move to get
+            // there, then try to find right-most and bottom-most trees
             for (row2, row2_locs) in rows[..row1].iter().enumerate() {
-                let top_cols: Vec<usize> = row2_locs
-                    .iter()
-                    .enumerate()
-                    .filter(|&(col, &b)| col > col1 && b == b'#')
-                    .map(|(col, _)| col)
-                    .collect();
-                for &col2 in top_cols.iter() {
-                    let knight = (row1 - row2, col2 - col1);
-                    let (row3, col3) = (row2 + knight.1, col2 + knight.0);
-                    let (row4, col4) = (row1 + knight.1, col1 + knight.0);
-                    match (rows.get(row3), rows.get(row4)) {
-                        (Some(&row3_locs), Some(&row4_locs)) => {
-                            if row3_locs.get(col3) == Some(&b'#')
-                                && row4_locs.get(col4) == Some(&b'#')
-                            {
-                                rotated += 1;
-                            }
-                        }
-                        _ => break,
+                for col2 in tree_cols(row2_locs).skip_while(|&c| c <= col1) {
+                    let (dr, dc) = (row1 - row2, col2 - col1);
+                    let (row3, col3) = (row2 + dc, col2 + dr);
+                    let (row4, col4) = (row1 + dc, col1 + dr);
+                    let (Some(&row3_locs), Some(&row4_locs)) = (rows.get(row3), rows.get(row4))
+                    else {
+                        break;
+                    };
+                    if row3_locs.get(col3) == Some(&b'#') && row4_locs.get(col4) == Some(&b'#') {
+                        rotated += 1;
                     }
                 }
             }
@@ -176,27 +168,23 @@ mod tests {
     fn test_d3() {
         assert_eq!(
             (5, 6),
-            d3(String::from(
-                "#..#..#
+            d3("#..#..#
 .......
 .......
 #..#..#
 .......
 .......
-#..#..#"
-            ))
+#..#..#")
         );
         assert_eq!(
             (0, 6),
-            d3(String::from(
-                "..#....
+            d3("..#....
 ....#..
 .#....#
 ...#...
 #....#.
 ..#....
-....#.."
-            ))
+....#..")
         );
     }
 }
